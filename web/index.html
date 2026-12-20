@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <meta name="description" content="CampusNet LAN device monitoring dashboard">
+  <title>CampusNet | Network Monitor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="/" aria-label="CampusNet home">
+        <span class="brand-mark">C</span>
+        <span class="brand-copy"><strong>CampusNet</strong><small>NETWORK MONITOR</small></span>
+      </a>
+      <div class="nav-label">WORKSPACE</div>
+      <a class="nav-item active" href="#overview"><span class="nav-icon">▦</span> Overview</a>
+      <a class="nav-item" href="#devices"><span class="nav-icon">▤</span> Devices</a>
+      <a class="nav-item" href="#activity"><span class="nav-icon">◷</span> Activity log</a>
+      <div class="sidebar-bottom">
+        <div class="sidebar-status"><span class="status-dot" id="server-dot"></span><span id="server-status">Connecting to server</span></div>
+        <div class="sidebar-note">LAN monitoring for networks you administer.</div>
+        <div class="version-label">CAMPUSNET MVP · v0.1.0</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">NETWORK OPERATIONS</div>
+          <h1>Overview</h1>
+          <p class="page-subtitle">A live view of device availability across your local network.</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="updated-label" id="last-updated">Waiting for first update</span>
+          <button class="refresh-button" id="refresh-button" type="button"><span aria-hidden="true">↻</span> Refresh</button>
+        </div>
+      </header>
+
+      <section class="notice" id="connection-notice" hidden role="status">
+        <strong>Cannot reach the CampusNet server.</strong>
+        <span>Check that the server is running and that this browser can reach it over the LAN.</span>
+      </section>
+
+      <section class="stats-grid" id="overview" aria-label="Network summary">
+        <article class="stat-card">
+          <div class="stat-heading"><span>Total devices</span><span class="stat-icon neutral">▤</span></div>
+          <div class="stat-value" id="total-devices">—</div>
+          <div class="stat-foot">Devices seen by this server</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-heading"><span>Online</span><span class="stat-icon good">●</span></div>
+          <div class="stat-value" id="online-devices">—</div>
+          <div class="stat-foot"><span class="inline-dot good-dot"></span> Heartbeats received recently</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-heading"><span>Offline</span><span class="stat-icon bad">◌</span></div>
+          <div class="stat-value" id="offline-devices">—</div>
+          <div class="stat-foot">No heartbeat within 15 seconds</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-heading"><span>Average RTT</span><span class="stat-icon info">⌁</span></div>
+          <div class="stat-value" id="average-rtt">—</div>
+          <div class="stat-foot">Acknowledgement round-trip time</div>
+        </article>
+      </section>
+
+      <section class="panel devices-panel" id="devices">
+        <div class="panel-header">
+          <div>
+            <div class="section-kicker">INVENTORY</div>
+            <h2>Connected devices</h2>
+            <p>Hosts that have sent at least one CampusNet heartbeat.</p>
+          </div>
+          <div class="table-tools">
+            <label class="search-box">
+              <span aria-hidden="true">⌕</span>
+              <input id="device-search" type="search" placeholder="Search devices" aria-label="Search devices">
+            </label>
+            <span class="count-badge" id="device-count">0 devices</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>DEVICE</th>
+                <th>IP ADDRESS</th>
+                <th>PLATFORM</th>
+                <th>STATUS</th>
+                <th>LAST SEEN</th>
+                <th>RTT</th>
+                <th>UPTIME</th>
+              </tr>
+            </thead>
+            <tbody id="device-table-body">
+              <tr><td colspan="7" class="empty-cell">Waiting for devices to send heartbeats…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-footer">A device is marked offline after 15 seconds without a heartbeat.</div>
+      </section>
+
+      <section class="panel activity-panel" id="activity">
+        <div class="panel-header activity-header">
+          <div>
+            <div class="section-kicker">RECENT CHANGES</div>
+            <h2>Network activity</h2>
+            <p>Online, offline, and reconnection events recorded by this server.</p>
+          </div>
+          <span class="count-badge" id="event-count">0 events</span>
+        </div>
+        <div class="activity-list" id="activity-list">
+          <div class="empty-activity">No activity recorded yet.</div>
+        </div>
+      </section>
+
+      <footer class="page-footer">
+        <span>CampusNet · Built for visibility into your local network.</span>
+        <span>Monitoring data stays on this server.</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
