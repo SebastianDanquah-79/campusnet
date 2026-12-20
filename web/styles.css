@@ -130,3 +130,61 @@ td { padding: 13px 14px; border-top: 1px solid #edf1f5; color: #5c6c80; font-siz
   .search-box input { width: 100%; }
   .page-footer { flex-direction: column; }
 }
+
+
+.connect-button {
+  border: 1px solid #0d9b8a;
+  background: #0d9b8a;
+  color: #fff;
+  border-radius: 7px;
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.connect-button:hover { background: #087d70; border-color: #087d70; }
+.connect-button.connected { background: #e8f7f1; color: #16845e; border-color: #c3e8d9; }
+.connect-dialog {
+  width: min(470px, calc(100vw - 32px));
+  border: 1px solid #e3eaf0;
+  border-radius: 14px;
+  padding: 0;
+  color: var(--ink);
+  box-shadow: 0 24px 90px #0b172b40;
+}
+.connect-dialog::backdrop { background: #0c1729a8; backdrop-filter: blur(3px); }
+.connect-dialog form { padding: 25px; }
+.dialog-kicker { color: var(--teal); font-size: 9px; letter-spacing: 1.3px; font-weight: 800; margin-bottom: 8px; }
+.connect-dialog h2 { font-size: 21px; margin-bottom: 7px; }
+.dialog-description { color: var(--muted); font-size: 12px; line-height: 1.6; margin-bottom: 20px; }
+.server-url-label { display: block; color: #52647a; font-size: 11px; font-weight: 700; margin-bottom: 7px; }
+.connect-dialog input {
+  display: block;
+  width: 100%;
+  height: 42px;
+  border: 1px solid #dce5ed;
+  border-radius: 7px;
+  padding: 0 11px;
+  outline: none;
+  font-size: 12px;
+  color: var(--ink);
+}
+.connect-dialog input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px #0d9b8a20; }
+.connect-message { min-height: 18px; margin: 8px 0 17px; color: #78889b; font-size: 10px; line-height: 1.5; }
+.connect-message.error { color: #bc414b; }
+.connect-message.success { color: #16845e; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-actions button { border-radius: 7px; padding: 9px 14px; font-size: 11px; font-weight: 700; cursor: pointer; }
+.dialog-cancel { border: 1px solid #dce5ed; background: white; color: #52647a; }
+.connect-submit { border: 1px solid var(--teal); background: var(--teal); color: white; }
+.connect-submit:disabled { opacity: .6; cursor: wait; }
+.dialog-help { margin-top: 20px; padding: 12px; border-radius: 8px; background: #f5f8fb; color: #718096; font-size: 10px; line-height: 1.7; }
+.dialog-help strong { display: block; color: #35485e; margin-bottom: 3px; }
+.dialog-help code { color: #245e59; font-size: 9px; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .topbar-actions { flex-wrap: wrap; }
+  .connect-button, .refresh-button { flex: 1; }
+  .updated-label { width: 100%; }
+  .connect-dialog form { padding: 20px; }
+}
