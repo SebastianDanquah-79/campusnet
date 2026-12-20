@@ -41,6 +41,25 @@ until curl --silent --fail "http://127.0.0.1:$HTTP_PORT/api/health" >/dev/null; 
 done
 
 curl --silent --fail "http://127.0.0.1:$HTTP_PORT/api/health" | grep -q '"ok":true'
+
+curl --silent --show-error -i \
+  -H 'Origin: https://campusnet-nu.vercel.app' \
+  "http://127.0.0.1:$HTTP_PORT/api/health" |
+  grep -qi 'Access-Control-Allow-Origin: https://campusnet-nu.vercel.app'
+
+curl --silent --show-error -i -X OPTIONS \
+  -H 'Origin: https://campusnet-nu.vercel.app' \
+  -H 'Access-Control-Request-Method: GET' \
+  "http://127.0.0.1:$HTTP_PORT/api/health" |
+  grep -qi 'Access-Control-Allow-Methods: GET, OPTIONS'
+
+if curl --silent --show-error -i \
+  -H 'Origin: https://untrusted.example' \
+  "http://127.0.0.1:$HTTP_PORT/api/health" |
+  grep -qi 'Access-Control-Allow-Origin'; then
+  echo "Unexpected CORS permission for an untrusted origin." >&2
+  exit 1
+fi
 curl --silent --fail "http://127.0.0.1:$HTTP_PORT/api/devices" | grep -q '"devices":\[\]'
 curl --silent --fail "http://127.0.0.1:$HTTP_PORT/" | grep -q 'CampusNet'
 ./bin/campusnet-agent --help >/dev/null
