@@ -38,6 +38,16 @@ CampusNet does not inspect user traffic, capture packets, read files, or execute
 
 The UDP listener and HTTP server run in separate threads. HTTP clients are handled concurrently. Shared device and event state is protected by a pthread mutex.
 
+## Deploy the dashboard on Vercel
+
+The repository's Vercel project is configured to publish the static frontend from the `web/` directory. Pushes to `main` trigger a new deployment.
+
+The Vercel deployment hosts the browser interface only. The C monitoring server is a separate long-running process and must run on a machine or hosting service that can receive agent UDP heartbeats. The dashboard's API calls must be routed to a reachable CampusNet server before live device data can appear. Until that server is connected, the interface will display a server-unreachable notice rather than fabricated device data.
+
+For a local LAN installation, run the C server as described below and access its own dashboard at `http://SERVER_LAN_IP:8080`. This same-origin deployment is the currently supported end-to-end setup.
+
+Do not expose the unauthenticated MVP server to the public internet.
+
 ## Requirements
 
 - Linux or macOS
