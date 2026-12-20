@@ -42,11 +42,22 @@ The UDP listener and HTTP server run in separate threads. HTTP clients are handl
 
 The repository's Vercel project is configured to publish the static frontend from the `web/` directory. Pushes to `main` trigger a new deployment.
 
-The Vercel deployment hosts the browser interface only. The C monitoring server is a separate long-running process and must run on a machine or hosting service that can receive agent UDP heartbeats. The dashboard's API calls must be routed to a reachable CampusNet server before live device data can appear. Until that server is connected, the interface will display a server-unreachable notice rather than fabricated device data.
+The Vercel deployment hosts the browser interface. The C monitoring server runs separately on your computer. The dashboard does not start programs on your computer: browser security prevents a web page from launching a local executable. Start the local server with the supplied launcher once, then click **Connect my server** in the deployed dashboard.
 
-For a local LAN installation, run the C server as described below and access its own dashboard at `http://SERVER_LAN_IP:8080`. This same-origin deployment is the currently supported end-to-end setup.
+The Connect dialog defaults to `http://127.0.0.1:8080`. The local server allows read-only API requests from the official CampusNet Vercel origins only. The HTTP API binds to loopback by default, while the UDP heartbeat listener binds to all IPv4 interfaces so authorized agents on the LAN can send heartbeats.
 
-Do not expose the unauthenticated MVP server to the public internet.
+Do not expose the unauthenticated MVP HTTP server to the public internet or change its HTTP bind address to a public interface.
+
+## Windows quick start (WSL)
+
+The C server uses POSIX sockets and pthreads. On Windows, run it inside Windows Subsystem for Linux (WSL).
+
+1. In **PowerShell as Administrator**, run `wsl --install -d Ubuntu`, then restart Windows and complete the Ubuntu first-run setup.
+2. Download `scripts/start-local-windows.bat` from this repository (open the file on GitHub and choose **Raw**, then save it).
+3. Double-click `start-local-windows.bat`. It installs the required Linux build tools in Ubuntu, clones/updates CampusNet, builds the C programs, and starts the server and this computer's agent.
+4. Keep the terminal window open. Open the deployed CampusNet site and click **Connect my server**. Leave the address as `http://127.0.0.1:8080`. Approve the browser's local-network access prompt if it appears.
+
+The local agent should then appear as an online device. Press Ctrl+C in the WSL terminal to stop the server and agent. The first WSL installation requires internet access and may ask for your Ubuntu password when installing packages.
 
 ## Requirements
 
@@ -79,18 +90,18 @@ On the computer that will act as the monitoring host:
 
 By default, the server listens on:
 
-- HTTP dashboard/API: TCP port `8080`
-- Heartbeat receiver: UDP port `9000`
+- HTTP dashboard/API: TCP `127.0.0.1:8080` (local computer only)
+- Heartbeat receiver: UDP `0.0.0.0:9000` (all local IPv4 interfaces)
 
-Open `http://localhost:8080` on the server, or `http://SERVER_LAN_IP:8080` from another computer on the same LAN.
+Open `http://127.0.0.1:8080` on the server computer. The hosted dashboard connects to this same local address after you click **Connect my server**.
 
-Optional settings:
+To change the bind addresses:
 
 ```sh
-./bin/campusnet-server --bind 0.0.0.0 --http-port 8080 --udp-port 9000
+./bin/campusnet-server --http-bind 127.0.0.1 --udp-bind 0.0.0.0
 ```
 
-Use `--bind 127.0.0.1` to restrict access to the local machine during development.
+The legacy `--bind ADDRESS` option sets both listeners to the same address. Keep the HTTP listener on `127.0.0.1` unless you have deliberately configured authentication and a trusted private network.
 
 ## Run an agent
 
