@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -188,6 +189,7 @@ static void *udp_receiver(void *unused) {
                                     (struct sockaddr *)&client, &client_length);
         if (received < 0) {
             if (errno == EINTR) continue;
+            if (errno == EAGAIN || errno == EWOULDBLOCK) continue;
             if (!running || errno == EBADF || errno == EINVAL) break;
             perror("recvfrom");
             continue;
@@ -595,6 +597,11 @@ int main(int argc, char **argv) {
         perror("Unable to bind UDP heartbeat socket");
         return 1;
     }
+    struct timeval udp_timeout;
+    udp_timeout.tv_sec = 1;
+    udp_timeout.tv_usec = 0;
+    (void)setsockopt(udp_socket_fd, SOL_SOCKET, SO_RCVTIMEO,
+                     &udp_timeout, sizeof(udp_timeout));
 
     http_socket_fd = make_bound_socket(SOCK_STREAM, bind_address, http_port);
     if (http_socket_fd < 0) {
