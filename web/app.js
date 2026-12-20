@@ -14,10 +14,20 @@ const elements = {
   eventList: document.getElementById("activity-list"),
   eventCount: document.getElementById("event-count"),
   search: document.getElementById("device-search"),
-  refresh: document.getElementById("refresh-button")
+  refresh: document.getElementById("refresh-button"),
+  connect: document.getElementById("connect-button"),
+  dialog: document.getElementById("connect-dialog"),
+  connectForm: document.getElementById("connect-form"),
+  serverUrl: document.getElementById("server-url"),
+  connectMessage: document.getElementById("connect-message"),
+  connectSubmit: document.getElementById("connect-submit"),
+  cancelConnect: document.getElementById("cancel-connect")
 };
 
 let cachedDevices = [];
+let apiBase = "";
+const savedServerUrl = localStorage.getItem("campusnet.serverUrl");
+if (savedServerUrl) elements.serverUrl.value = savedServerUrl;
 
 function formatDuration(totalSeconds) {
   const seconds = Math.max(0, Number(totalSeconds) || 0);
@@ -41,8 +51,10 @@ function relativeTime(timestamp) {
 function setConnectionState(online) {
   elements.serverDot.classList.toggle("online", online);
   elements.serverDot.classList.toggle("offline", !online);
-  elements.serverStatus.textContent = online ? "Server connected" : "Server unreachable";
+  elements.serverStatus.textContent = online ? "Server connected" : "Not connected";
   elements.notice.hidden = online;
+  elements.connect.classList.toggle("connected", online);
+  elements.connect.textContent = online ? "Server connected" : "Connect my server";
 }
 
 function makeCell(text, className = "") {
@@ -151,7 +163,9 @@ function renderEvents(events) {
 }
 
 async function getJson(path) {
-  const response = await fetch(path, {
+  const response = await fetch(apiBase + path, {
+    mode: "cors",
+    credentials: "omit",
     headers: { Accept: "application/json" },
     cache: "no-store"
   });
@@ -160,6 +174,11 @@ async function getJson(path) {
 }
 
 async function refreshDashboard() {
+  if (!apiBase) {
+    setConnectionState(false);
+    elements.lastUpdated.textContent = "Not connected";
+    return;
+  }
   try {
     const results = await Promise.all([
       getJson("/api/summary"),
@@ -187,7 +206,100 @@ async function refreshDashboard() {
   }
 }
 
-elements.refresh.addEventListener("click", refreshDashboard);
+function setConnectMessage(message, type = "") {
+  elements.connectMessage.textContent = message;
+  elements.connectMessage.className = "connect-message" + (type ? " " + type : "");
+}
+
+function normalizeServerUrl(value) {
+  const url = new URL(value.trim());
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("Use an http:// or https:// server address.");
+  }
+  if (url.username || url.password || url.search || url.hash || (url.pathname !== "/" && url.pathname !== "")) {
+    throw new Error("Enter only the server address, without a path, login, or query string.");
+  }
+  const localHosts = ["localhost", "127.0.0.1", "[::1]"];
+  if (window.location.protocol === "https:" && url.protocol === "http:" &&
+      !localHosts.includes(url.hostname)) {
+    throw new Error("From this secure website, use localhost over HTTP or an HTTPS server address.");
+  }
+  return url.origin;
+}
+
+async function connectToServer(event) {
+  event.preventDefault();
+  let target;
+  try {
+    target = normalizeServerUrl(elements.serverUrl.value);
+  } catch (error) {
+    setConnectMessage(error.message, "error");
+    return;
+  }
+
+  elements.connectSubmit.disabled = true;
+  elements.connectSubmit.textContent = "Connecting…";
+  setConnectMessage("Checking the CampusNet server. Your browser may ask permission to access this computer.");
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 6000);
+
+  try {
+    const response = await fetch(target + "/api/health", {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error("The server returned HTTP " + response.status + ".");
+    const health = await response.json();
+    if (!health.ok || health.name !== "CampusNet") {
+      throw new Error("That address responded, but it is not a CampusNet server.");
+    }
+
+    apiBase = target;
+    localStorage.setItem("campusnet.serverUrl", target);
+    setConnectionState(true);
+    setConnectMessage("Connected successfully.", "success");
+    elements.lastUpdated.textContent = "Connected to " + target;
+    elements.dialog.close();
+    await refreshDashboard();
+  } catch (error) {
+    console.error("CampusNet connection failed:", error);
+    apiBase = "";
+    setConnectionState(false);
+    if (error.name === "AbortError") {
+      setConnectMessage("Connection timed out. Check that the C server is running at " + target + ".", "error");
+    } else {
+      setConnectMessage("Could not connect. Start the C server, allow local-network access if prompted, and try again. Details: " + error.message, "error");
+    }
+    elements.lastUpdated.textContent = "Connection failed";
+  } finally {
+    window.clearTimeout(timeout);
+    elements.connectSubmit.disabled = false;
+    elements.connectSubmit.textContent = "Connect";
+  }
+}
+
+elements.connect.addEventListener("click", () => {
+  if (savedServerUrl) elements.serverUrl.value = savedServerUrl;
+  setConnectMessage("Default: this computer's local CampusNet server.");
+  elements.dialog.showModal();
+});
+
+elements.cancelConnect.addEventListener("click", () => elements.dialog.close());
+elements.connectForm.addEventListener("submit", connectToServer);
+elements.refresh.addEventListener("click", () => {
+  if (!apiBase) {
+    elements.dialog.showModal();
+    return;
+  }
+  refreshDashboard();
+});
 elements.search.addEventListener("input", renderDevices);
-refreshDashboard();
-window.setInterval(refreshDashboard, REFRESH_INTERVAL_MS);
+setConnectionState(false);
+elements.lastUpdated.textContent = "Not connected";
+window.setInterval(() => {
+  if (apiBase) refreshDashboard();
+}, REFRESH_INTERVAL_MS);
