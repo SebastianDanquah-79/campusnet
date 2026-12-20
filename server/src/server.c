@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <time.h>
@@ -54,6 +55,49 @@ static volatile sig_atomic_t running = 1;
 static int udp_socket_fd = -1;
 static int http_socket_fd = -1;
 static time_t server_started_at = 0;
+static __thread char response_cors_origin[256];
+
+static bool is_allowed_web_origin(const char *origin) {
+    static const char *allowed[] = {
+        "https://campusnet-nu.vercel.app",
+        "https://campusnet-ghanapathfinder1.vercel.app",
+        "https://campusnet-git-main-ghanapathfinder1.vercel.app"
+    };
+    for (size_t i = 0; i < sizeof(allowed) / sizeof(allowed[0]); ++i) {
+        if (strcmp(origin, allowed[i]) == 0) return true;
+    }
+    return false;
+}
+
+static void set_response_origin_from_request(const char *request) {
+    response_cors_origin[0] = '\0';
+    const char *line = strchr(request, '\n');
+    if (line == NULL) return;
+    line++;
+    while (*line != '\0') {
+        const char *line_end = strstr(line, "\r\n");
+        if (line_end == NULL) break;
+        size_t line_length = (size_t)(line_end - line);
+        if (line_length == 0) break;
+        if (line_length > 7 && strncasecmp(line, "Origin:", 7) == 0) {
+            const char *value = line + 7;
+            const char *end = line_end;
+            while (value < end && (*value == ' ' || *value == '\t')) value++;
+            while (end > value && (end[-1] == ' ' || end[-1] == '\t')) end--;
+            size_t length = (size_t)(end - value);
+            if (length < sizeof(response_cors_origin)) {
+                char candidate[256];
+                memcpy(candidate, value, length);
+                candidate[length] = '\0';
+                if (is_allowed_web_origin(candidate)) {
+                    memcpy(response_cors_origin, candidate, length + 1);
+                }
+            }
+            return;
+        }
+        line = line_end + 2;
+    }
+}
 
 static time_t wall_time(void) {
     return time(NULL);
@@ -381,19 +425,38 @@ static void send_all(int fd, const char *data, size_t length) {
 
 static void send_response(int fd, int status, const char *reason,
                           const char *content_type, const char *body) {
-    char header[512];
+    char header[1024];
     size_t body_length = strlen(body);
-    int header_length = snprintf(
-        header, sizeof(header),
-        "HTTP/1.1 %d %s\r\n"
-        "Content-Type: %s; charset=utf-8\r\n"
-        "Content-Length: %zu\r\n"
-        "Connection: close\r\n"
-        "Cache-Control: no-store\r\n"
-        "X-Content-Type-Options: nosniff\r\n"
-        "Referrer-Policy: no-referrer\r\n\r\n",
-        status, reason, content_type, body_length);
-    if (header_length > 0) {
+    int header_length;
+    if (response_cors_origin[0] != '\0') {
+        header_length = snprintf(
+            header, sizeof(header),
+            "HTTP/1.1 %d %s\r\n"
+            "Content-Type: %s; charset=utf-8\r\n"
+            "Content-Length: %zu\r\n"
+            "Connection: close\r\n"
+            "Cache-Control: no-store\r\n"
+            "X-Content-Type-Options: nosniff\r\n"
+            "Referrer-Policy: no-referrer\r\n"
+            "Access-Control-Allow-Origin: %s\r\n"
+            "Access-Control-Allow-Methods: GET, OPTIONS\r\n"
+            "Access-Control-Allow-Headers: Accept, Content-Type\r\n"
+            "Access-Control-Allow-Private-Network: true\r\n"
+            "Vary: Origin\r\n\r\n",
+            status, reason, content_type, body_length, response_cors_origin);
+    } else {
+        header_length = snprintf(
+            header, sizeof(header),
+            "HTTP/1.1 %d %s\r\n"
+            "Content-Type: %s; charset=utf-8\r\n"
+            "Content-Length: %zu\r\n"
+            "Connection: close\r\n"
+            "Cache-Control: no-store\r\n"
+            "X-Content-Type-Options: nosniff\r\n"
+            "Referrer-Policy: no-referrer\r\n\r\n",
+            status, reason, content_type, body_length);
+    }
+    if (header_length > 0 && (size_t)header_length < sizeof(header)) {
         send_all(fd, header, (size_t)header_length);
         send_all(fd, body, body_length);
     }
@@ -465,6 +528,7 @@ static void *http_client(void *argument) {
         return NULL;
     }
     request[received] = '\0';
+    set_response_origin_from_request(request);
 
     char method[8] = {0};
     char path[256] = {0};
@@ -475,7 +539,9 @@ static void *http_client(void *argument) {
         return NULL;
     }
 
-    if (strcmp(method, "GET") != 0) {
+    if (strcmp(method, "OPTIONS") == 0) {
+        send_response(fd, 204, "No Content", "application/json", "");
+    } else if (strcmp(method, "GET") != 0) {
         send_response(fd, 405, "Method Not Allowed", "application/json",
                       "{\"error\":\"method_not_allowed\"}");
     } else if (strcmp(path, "/api/health") == 0) {
@@ -559,20 +625,28 @@ static void stop_server(int signal_number) {
 }
 
 int main(int argc, char **argv) {
-    const char *bind_address = "0.0.0.0";
+    const char *http_bind_address = "127.0.0.1";
+    const char *udp_bind_address = "0.0.0.0";
     int http_port = DEFAULT_HTTP_PORT;
     int udp_port = DEFAULT_UDP_PORT;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
-            bind_address = argv[++i];
+            http_bind_address = argv[++i];
+            udp_bind_address = http_bind_address;
+        } else if (strcmp(argv[i], "--http-bind") == 0 && i + 1 < argc) {
+            http_bind_address = argv[++i];
+        } else if (strcmp(argv[i], "--udp-bind") == 0 && i + 1 < argc) {
+            udp_bind_address = argv[++i];
         } else if (strcmp(argv[i], "--http-port") == 0 && i + 1 < argc) {
             http_port = parse_port(argv[++i], DEFAULT_HTTP_PORT);
         } else if (strcmp(argv[i], "--udp-port") == 0 && i + 1 < argc) {
             udp_port = parse_port(argv[++i], DEFAULT_UDP_PORT);
         } else if (strcmp(argv[i], "--help") == 0) {
             printf("CampusNet server options:\n"
-                   "  --bind ADDRESS       IPv4 address to bind (default 0.0.0.0)\n"
+                   "  --http-bind ADDRESS  HTTP/API bind address (default 127.0.0.1)\n"
+                   "  --udp-bind ADDRESS   UDP agent bind address (default 0.0.0.0)\n"
+                   "  --bind ADDRESS       Set both bind addresses (legacy option)\n"
                    "  --http-port PORT     Dashboard/API TCP port (default 8080)\n"
                    "  --udp-port PORT      Agent heartbeat UDP port (default 9000)\n");
             return 0;
@@ -592,7 +666,7 @@ int main(int argc, char **argv) {
 
     server_started_at = wall_time();
 
-    udp_socket_fd = make_bound_socket(SOCK_DGRAM, bind_address, udp_port);
+    udp_socket_fd = make_bound_socket(SOCK_DGRAM, udp_bind_address, udp_port);
     if (udp_socket_fd < 0) {
         perror("Unable to bind UDP heartbeat socket");
         return 1;
@@ -603,7 +677,7 @@ int main(int argc, char **argv) {
     (void)setsockopt(udp_socket_fd, SOL_SOCKET, SO_RCVTIMEO,
                      &udp_timeout, sizeof(udp_timeout));
 
-    http_socket_fd = make_bound_socket(SOCK_STREAM, bind_address, http_port);
+    http_socket_fd = make_bound_socket(SOCK_STREAM, http_bind_address, http_port);
     if (http_socket_fd < 0) {
         perror("Unable to bind HTTP socket");
         close(udp_socket_fd);
@@ -628,8 +702,8 @@ int main(int argc, char **argv) {
     }
 
     printf("CampusNet server 0.1.0\n");
-    printf("Dashboard/API: http://%s:%d\n", bind_address, http_port);
-    printf("Agent heartbeats: UDP %s:%d\n", bind_address, udp_port);
+    printf("Dashboard/API: http://%s:%d\n", http_bind_address, http_port);
+    printf("Agent heartbeats: UDP %s:%d\n", udp_bind_address, udp_port);
     printf("Offline threshold: %d seconds\n", OFFLINE_AFTER_SECONDS);
     printf("Press Ctrl+C to stop.\n");
 
