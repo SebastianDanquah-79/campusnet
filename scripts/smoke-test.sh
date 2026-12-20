@@ -11,13 +11,19 @@ fi
 
 HTTP_PORT=18080
 UDP_PORT=19000
-LOG_FILE=\${TMPDIR:-/tmp}/campusnet-smoke-test.log
+LOG_FILE=/tmp/campusnet-smoke-test.log
+AGENT_LOG=/tmp/campusnet-agent-smoke-test.log
 
 ./bin/campusnet-server --bind 127.0.0.1 \
   --http-port "$HTTP_PORT" --udp-port "$UDP_PORT" >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
+AGENT_PID=
 
 cleanup() {
+  if [ -n "$AGENT_PID" ]; then
+    kill "$AGENT_PID" 2>/dev/null || true
+    wait "$AGENT_PID" 2>/dev/null || true
+  fi
   kill "$SERVER_PID" 2>/dev/null || true
   wait "$SERVER_PID" 2>/dev/null || true
 }
@@ -39,4 +45,13 @@ curl --silent --fail "http://127.0.0.1:$HTTP_PORT/api/devices" | grep -q '"devic
 curl --silent --fail "http://127.0.0.1:$HTTP_PORT/" | grep -q 'CampusNet'
 ./bin/campusnet-agent --help >/dev/null
 
-echo "CampusNet smoke test passed."
+./bin/campusnet-agent --server 127.0.0.1 --port "$UDP_PORT" \
+  --interval 2 --id campusnet-smoke-test >"$AGENT_LOG" 2>&1 &
+AGENT_PID=$!
+sleep 1
+curl --silent --fail "http://127.0.0.1:$HTTP_PORT/api/devices" | grep -q 'campusnet-smoke-test'
+kill "$AGENT_PID" 2>/dev/null || true
+wait "$AGENT_PID" 2>/dev/null || true
+AGENT_PID=
+
+echo "CampusNet HTTP and UDP smoke tests passed."
