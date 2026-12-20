@@ -1,0 +1,23 @@
+name: CampusNet CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build C server and agent
+        run: make
+
+      - name: Run smoke test
+        run: make test
