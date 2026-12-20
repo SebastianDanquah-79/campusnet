@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
     struct utsname system_info;
     char platform[64] = "unknown";
     if (uname(&system_info) == 0) {
-        snprintf(platform, sizeof(platform), "%s-%s",
+        snprintf(platform, sizeof(platform), "%.24s-%.30s",
                  system_info.sysname, system_info.machine);
     }
     clean_field(platform);
