@@ -35,15 +35,37 @@
           <p class="page-subtitle">A live view of device availability across your local network.</p>
         </div>
         <div class="topbar-actions">
-          <span class="updated-label" id="last-updated">Waiting for first update</span>
+          <span class="updated-label" id="last-updated">Not connected</span>
+          <button class="connect-button" id="connect-button" type="button">Connect my server</button>
           <button class="refresh-button" id="refresh-button" type="button"><span aria-hidden="true">↻</span> Refresh</button>
         </div>
       </header>
 
       <section class="notice" id="connection-notice" hidden role="status">
         <strong>Cannot reach the CampusNet server.</strong>
-        <span>Check that the server is running and that this browser can reach it over the LAN.</span>
+        <span>Start the local server, then select Connect my server.</span>
       </section>
+
+      <dialog class="connect-dialog" id="connect-dialog" aria-labelledby="connect-title">
+        <form id="connect-form">
+          <div class="dialog-kicker">LOCAL SERVER CONNECTION</div>
+          <h2 id="connect-title">Connect CampusNet</h2>
+          <p class="dialog-description">Connect this dashboard to the CampusNet C server running on your computer.</p>
+          <label class="server-url-label" for="server-url">Server address</label>
+          <input id="server-url" name="server-url" type="url" value="http://127.0.0.1:8080" autocomplete="url" required>
+          <p class="connect-message" id="connect-message" role="status">Default: this computer's local CampusNet server.</p>
+          <div class="dialog-actions">
+            <button class="dialog-cancel" id="cancel-connect" type="button">Cancel</button>
+            <button class="connect-submit" id="connect-submit" type="submit">Connect</button>
+          </div>
+          <div class="dialog-help">
+            <strong>Server not running?</strong>
+            Start CampusNet on this computer first. On Windows, use the included
+            <code>scripts/start-local-windows.bat</code> launcher after installing WSL.
+            Keep its terminal open, then return here and connect.
+          </div>
+        </form>
+      </dialog>
 
       <section class="stats-grid" id="overview" aria-label="Network summary">
         <article class="stat-card">
