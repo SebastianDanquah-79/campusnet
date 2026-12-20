@@ -22,7 +22,7 @@ $(AGENT): agent/src/agent.c | $(BIN_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 test: all
-	./scripts/smoke-test.sh
+	sh ./scripts/smoke-test.sh
 
 clean:
 	rm -rf $(BIN_DIR)
